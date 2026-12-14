@@ -2,7 +2,8 @@
   "The kernel's contract tests: one per §12 behavior of the module note."
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [kmet.srce.core :as srce]))
+            [kmet.srce.core :as srce]
+            [kmet.srce.ctx :as ctx]))
 
 ;; ── helpers ───────────────────────────────────────────────────────────────
 
@@ -880,6 +881,29 @@
     (is (= :active (:state (srce/fiber-info dep)))
         "the pass re-checks it once the provider is active")))
 
+(deftest awaitability-does-not-force-work
+  (let [pending (promise)
+        deferred (delay 1)
+        lazy-items (lazy-seq [1])
+        work (future 2)]
+    (is (every? ctx/awaitable? [pending deferred lazy-items work]))
+    (is (not-any? realized? [pending deferred lazy-items]))
+    (is (not-any? ctx/awaitable? [nil false 0 {} (atom 3)]))
+    (deliver pending :done)
+    (is (ctx/awaitable? pending))
+    (is (= 2 @work))))
+
+#?(:jank
+   (deftest native-failures-are-inspectable
+     (let [r (srce/root)
+           mount (fn [id f]
+                   (srce/plugin! r {:name id :apply (fn [_ _] (f))}))
+           object (mount :object #(throw :broken))
+           native (mount :native #(realized? 1))]
+       (is (= :failed (:state @object) (:state @native)))
+       (is (= {:value :broken} (ex-data (:error @object))))
+       (is (str/includes? (ex-message (:error @native)) "not realizable")))))
+
 (deftest a-delivered-throwable-fails-an-async-setup
   (let [[r] (kernel)
         setup (promise)
@@ -890,6 +914,7 @@
     (deliver setup (ex-info "nope" {:type :probe}))
     (srce/settle! r)
     (is (= :failed (:state (srce/fiber-info f))))
+    (is (= {:type :probe} (ex-data (:error @f))))
     (is (nil? (srce/get r :probe/async-failed)) "its names are freed")))
 
 (deftest a-provider-change-during-setup-reloads-on-delivery
