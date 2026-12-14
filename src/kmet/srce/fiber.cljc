@@ -623,7 +623,7 @@
    ctx
    (fn []
      (tally (if-let [rt (runtime ctx source)]
-              (mapv dispose! (rseq @(:fibers rt)))
+              (mapv dispose! (reverse @(:fibers rt)))
               [])))))
 
 (defn dispose-subtree!
@@ -636,7 +636,7 @@
    (fn []
      (tally (mapv dispose!
                   (filter #(ctx/inside? (:ctx @%) ctx)
-                          (rseq @(:mounted (:kernel ctx)))))))))
+                          (reverse @(:mounted (:kernel ctx)))))))))
 
 (defn effects
   "The effect labels in creation order (the reverse of unwinding)."

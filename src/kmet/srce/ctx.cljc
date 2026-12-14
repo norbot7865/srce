@@ -5,7 +5,7 @@
    that every child inherits, so no ctx carries a pointer back to the root. A
    fiber is an atom holding a plain map; `@fiber` is the record.
 
-   The effect primitive lives here rather than in fiber.clj: a plugin mount
+   The effect primitive lives here rather than in fiber.cljc: a plugin mount
    registers listeners (event -> effect) and a listener must be reversible, so
    `effect` has to sit below both or the three namespaces form a require
    cycle. Nothing in this namespace requires a sibling."
@@ -324,7 +324,7 @@
                               (catch Throwable t
                                 (dispose-failed! ctx (or label :effect) t))))
                           nil
-                          (rseq @undos))))]
+                          (reverse @undos))))]
         ;; The entry is pushed before F runs, so a throwing body still leaves
         ;; cleanup behind for the failure path to run.
         (swap! fiber update :effects conj {:label (or label :effect) :undo undo})
@@ -342,7 +342,7 @@
    A disposer's return value is its report: an unrealized `IPending` is work
    still running, which the run collects for its caller instead of waiting."
   [fiber]
-  (doseq [{:keys [label undo]} (rseq (:effects @fiber))]
+  (doseq [{:keys [label undo]} (reverse (:effects @fiber))]
     (collect-undoing! label (undo)))
   (swap! fiber assoc :effects []))
 
@@ -354,7 +354,7 @@
   (let [effects (:effects @fiber)
         mark (min mark (count effects))]
     (swap! fiber assoc :effects (vec (subvec effects 0 mark)))
-    (doseq [{:keys [label undo]} (rseq (subvec effects mark))]
+    (doseq [{:keys [label undo]} (reverse (subvec effects mark))]
       (collect-undoing! label (undo)))
     nil))
 

@@ -26,7 +26,7 @@
 
 (deftest kernel-sources-are-real
   (is (seq kernel-sources) "the guard found the kernel sources")
-  (is (every? #(str/ends-with? % ".clj") kernel-sources)))
+  (is (every? #(str/ends-with? % ".cljc") kernel-sources)))
 
 (deftest kernel-requires-only-its-own-namespaces
   (testing "no foreign kmet namespace"

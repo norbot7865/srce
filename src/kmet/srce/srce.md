@@ -74,11 +74,11 @@ for a body that has asynchronous setup (§13).
 ├── test/kmet/srce/    — the contract tests (§12)
 └── src/kmet/
     └── srce/
-        ├── core.clj   — the public API (below); the one require app code needs
+        ├── core.cljc   — the public API (below); the one require app code needs
         ├── srce.md    — this file
-        ├── ctx.clj    — the ctx value, the tree, the service store, isolate, the effect list
-        ├── fiber.clj  — mount/unmount, states, the refresh pass, plugin runtimes
-        └── event.clj  — on/once, the listener table, the resolved list, and
+        ├── ctx.cljc    — the ctx value, the tree, the service store, isolate, the effect list
+        ├── fiber.cljc  — mount/unmount, states, the refresh pass, plugin runtimes
+        └── event.cljc  — on/once, the listener table, the resolved list, and
                           the six non-awaiting dispatch modes
 ```
 
@@ -1133,14 +1133,14 @@ the numbers the "light" claim rests on.
 
 | namespace | lines | what it owns |
 |---|---|---|
-| `ctx.clj` | 382 | ctx tree, store, isolate, `get`/`services`, the effect list, `log!` |
-| `event.clj` | 183 | listener table, `listeners`, `on`/`once`, `names`, `invoke!`, and the six modes `emit!`/`bail!`/`waterfall!`/`collect-last!`/`collect-all!`/`boundary!` |
-| `fiber.clj` | 668 | inject, the refresh pass, mount/unmount, dispose axes, runtimes |
-| `core.clj` | 250 | the public aliases and `defplugin` |
+| `ctx.cljc` | 382 | ctx tree, store, isolate, `get`/`services`, the effect list, `log!` |
+| `event.cljc` | 183 | listener table, `listeners`, `on`/`once`, `names`, `invoke!`, and the six modes `emit!`/`bail!`/`waterfall!`/`collect-last!`/`collect-all!`/`boundary!` |
+| `fiber.cljc` | 668 | inject, the refresh pass, mount/unmount, dispose axes, runtimes |
+| `core.cljc` | 250 | the public aliases and `defplugin` |
 
-`ctx.clj` requires no sibling; `event.clj` requires `ctx`, `fiber.clj` requires
-both, `kmet.srce.core` aliases the three. The effect primitive lives in `ctx.clj`,
-not `fiber.clj`, because a plugin mount registers listeners (`event` → `effect`)
+`ctx.cljc` requires no sibling; `event.cljc` requires `ctx`, `fiber.cljc` requires
+both, `kmet.srce.core` aliases the three. The effect primitive lives in `ctx.cljc`,
+not `fiber.cljc`, because a plugin mount registers listeners (`event` → `effect`)
 and a listener must be reversible: with `effect` in `fiber`, those three form a
 require cycle.
 
@@ -1184,7 +1184,7 @@ require cycle.
                              (try (d)
                                   (catch Throwable t
                                     (dispose-failed! ctx (or label :effect) t))))
-                           nil (rseq @undos))))]
+                           nil (reverse @undos))))]
       ;; the entry goes in before F runs, so a throwing body still has cleanup
       (swap! fiber update :effects conj {:label (or label :effect) :undo undo})
       (let [r (f)
