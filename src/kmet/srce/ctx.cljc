@@ -11,6 +11,28 @@
    cycle. Nothing in this namespace requires a sibling."
   (:refer-clojure :exclude [get extend]))
 
+(defn error-value? [v]
+  #?(:jank (= "exception_info" (type v))
+     :default (instance? Throwable v)))
+
+(defmacro attempt
+  "Like try with one final (catch binding ...). Normalize native failures
+   to ex-info so lifecycle handlers can safely inspect ex-data/ex-message."
+  [& forms]
+  (let [[_ binding & handler] (last forms)]
+    #?(:jank
+       `(let [handle# (fn [~binding] ~@handler)]
+          (try ~@(butlast forms)
+               (catch cpp/jank.runtime.object_ref e#
+                 (handle# (if (error-value? e#) e#
+                              (ex-info "Thrown value" {:value e#}))))
+               (catch cpp/std.exception e#
+                 (handle# (ex-info (cpp/.what e#) {})))
+               (catch :default _#
+                 (handle# (ex-info "Unknown native exception" {})))))
+       :default
+       `(try ~@(butlast forms) (catch Throwable ~binding ~@handler)))))
+
 (defn ctx?
   "Is X a ctx? A marker key, replacing Cordis's Context.is brand."
   [x]
@@ -169,7 +191,7 @@
             (if-let [check (:check provider)]
               (boolean (check))
               true)
-            (catch Throwable _ false))))))
+            (catch #?(:jank :default :default Throwable) _ false))))))
 
 (defn get
   "The provider value for NAME, or nil when it is absent, outside this realm,
@@ -215,7 +237,7 @@
   (when-let [logger (get ctx :logger)]
     (try
       (apply logger level args)
-      (catch Throwable _ nil)))
+      (catch #?(:jank :default :default Throwable) _ nil)))
   nil)
 
 (def ^:dynamic *dispose-failures*
@@ -321,9 +343,9 @@
                          (fn [effects]
                            (into [] (remove #(identical? undo (:undo %))) effects)))
                   (reduce (fn [_ d]
-                            (try
+                            (attempt
                               (d)
-                              (catch Throwable t
+                              (catch t
                                 (dispose-failed! ctx (or label :effect) t))))
                           nil
                           (reverse @undos))))]

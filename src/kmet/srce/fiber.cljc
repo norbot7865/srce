@@ -76,10 +76,10 @@
   [plugin]
   (if-not (map? plugin)
     [:map]
-    (let [inject-problems (try
+    (let [inject-problems (ctx/attempt
                             (normalize-inject (:inject plugin))
                             nil
-                            (catch Throwable t
+                            (catch t
                               (if (= :srce/bad-inject (:type (ex-data t)))
                                 (vec (:problems (ex-data t)))
                                 (throw t))))
@@ -239,7 +239,7 @@
         (set-state! fiber :pending))
       (do
         (swap! fiber assoc :epoch epoch :waiting-for #{})
-        (try
+        (ctx/attempt
           (let [cfg (if-let [validate (:config plugin)]
                       (validate config)
                       config)]
@@ -261,7 +261,7 @@
                 (do (when (some? result)
                       (ctx/effect ctx (constantly result) (str "apply " (:name @fiber))))
                     (advance! fiber nil)))))
-          (catch Throwable t
+          (catch t
             (fail! fiber t)))))
     fiber))
 
@@ -296,7 +296,7 @@
     (cond
       (= :disposed state) nil
 
-      (instance? Throwable value) (fail! fiber value)
+      (ctx/error-value? value) (fail! fiber value)
 
       :else
       (let [next-epoch (providers ctx inject)]
@@ -317,7 +317,7 @@
   (doseq [fiber @(:mounted (:kernel ctx))]
     (let [{:keys [state setup]} @fiber]
       (when (and (= :starting state) setup (realized? setup))
-        (advance! fiber (try (deref setup) (catch Throwable t t)))))))
+        (advance! fiber (ctx/attempt (deref setup) (catch t t)))))))
 
 (defn- refresh!
   "One fiber, one decision: an unchanged provider set is a no-op (so a :failed
@@ -607,11 +607,11 @@
      ctx
      (fn []
        (let [mark (count (:effects @fiber))]
-         (try
+         (ctx/attempt
            (hook ctx (:resolved record) config)
            (swap! fiber assoc :config new-config :resolved config)
            fiber
-           (catch Throwable t
+           (catch t
              (ctx/rollback-effects! fiber mark)
              (throw t))))))))
 

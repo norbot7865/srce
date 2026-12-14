@@ -52,9 +52,9 @@
    rule for every mode — the kernel's own three and the app's protocols, which
    walk the same resolved list."
   [ctx name listener event]
-  (try
+  (ctx/attempt
     (listener event)
-    (catch Throwable t
+    (catch t
       (ctx/log! ctx :error "event listener threw" {:event name} t)
       nil)))
 
