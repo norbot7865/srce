@@ -1,0 +1,6 @@
+(require '[clojure.test :as test])
+(require 'kmet.srce.test-kernel)
+
+(let [result (test/run-tests 'kmet.srce.test-kernel)]
+  (when-not (and (pos? (:test result)) (test/successful? result))
+    (throw (ex-info "Kernel tests failed" result))))

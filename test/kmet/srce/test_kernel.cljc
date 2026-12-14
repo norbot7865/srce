@@ -36,7 +36,7 @@
   (try
     (f)
     nil
-    (catch Throwable t t)))
+    (catch #?(:jank cpp/jank.runtime.object_ref :default Throwable) t t)))
 
 (defn- thrown-type
   [f]
@@ -80,7 +80,7 @@
     (testing "a ctx with something mounted under it refuses, rather than losing a live unit"
       (is (= :srce/ctx-busy
              (try (srce/detach! a) nil
-                  (catch Exception e (:type (ex-data e)))))))
+                  (catch #?(:jank cpp/jank.runtime.object_ref :default Exception) e (:type (ex-data e)))))))
     (testing "a fiber's disposal removes its own mount ctx, so its parent can go"
       (srce/dispose! mount)
       (srce/detach! a)
@@ -776,7 +776,7 @@
                            :update (fn [_ _ cfg] (swap! seen conj cfg))
                            :apply (fn [_ _] nil)}
                         {:ok true})]
-    (is (thrown? Throwable (srce/update! f {:ok false})))
+    (is (thrown? #?@(:jank [] :default [Throwable]) (srce/update! f {:ok false})))
     (is (empty? @seen) "the hook did not run")
     (is (= {:ok true} (:config (srce/fiber-info f))) "the old config is intact")
     (is (srce/active? f))))
@@ -1001,7 +1001,7 @@
                                      (throw (ex-info "late" {})))
                            :apply (fn [_ _] nil)}
                         :before)]
-    (is (thrown? Throwable (srce/update! f :after)))
+    (is (thrown? #?@(:jank [] :default [Throwable]) (srce/update! f :after)))
     (is (nil? (srce/get r :partial)) "the hook's provide was unwound")
     (is (= :before (:config (srce/fiber-info f))) "the config is untouched")
     (is (srce/active? f) "the mount is still live")))
