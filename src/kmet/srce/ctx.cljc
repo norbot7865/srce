@@ -248,7 +248,9 @@
    returns `{:srce/setup v}` to say its setup is asynchronous, and a disposer
    returns an *unrealized* one to say its teardown is (`in-flight?`)."
   [v]
-  (instance? clojure.lang.IPending v))
+  ;; Mirror jank's realizable objects without forcing a delay or lazy seq.
+  #?(:jank (contains? #{"promise" "future" "delay" "lazy_sequence"} (type v))
+     :default (instance? clojure.lang.IPending v)))
 
 (defn in-flight?
   "Is V work that is still running — an unrealized `IPending`, i.e. a promise
